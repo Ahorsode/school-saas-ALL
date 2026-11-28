@@ -322,7 +322,7 @@ The biggest risks are wrong results, leaked child data and teachers not adopting
 | Poor internet or power | Offline entry, small pages, printable fallbacks |
 | Browser data is cleared before it syncs | Install the PWA, sync often, show waiting entries, test on pilot schools' phones |
 | Teachers resist change | Excel import, short training, one champion per school |
-| NestJS may not run cleanly on Cloudflare Workers | Build a small proof on Workers (NestJS, Prisma through Hyperdrive, one queue consumer) before P02; if it fails, keep Workers for jobs and choose another host for the API |
+| NestJS may not run cleanly on Cloudflare Workers | Proven locally in the Workers runtime on 28 November 2026: NestJS with Express and Prisma through a Hyperdrive binding, with repeated and parallel database requests, checked in CI. Still to prove: a real deploy against Neon, cold-start time, and a queue consumer. If those fail, keep Workers for jobs and choose another host for the API |
 | Neon Auth gaps: two-factor sign-in is listed as "coming soon", and a separate frontend and API need the JWT route ([Neon Auth roadmap](https://neon.com/docs/auth/roadmap)) | Confirm phone one-time codes and two-factor in P02 before relying on them; keep sign-in behind one internal interface so the provider can change |
 | Schools pay late or seasonally | Termly billing timed to fee collection |
 | Assessment policy changes | Keep weights, scales and subjects configurable |

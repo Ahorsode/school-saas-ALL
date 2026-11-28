@@ -95,7 +95,8 @@ school_saas/
 │   ├── src/
 │   │   ├── main.ts
 │   │   ├── app.module.ts
-│   │   ├── database/          # PrismaService (app_api) and TenantDb (per-transaction school context)
+│   │   ├── worker.ts          # Cloudflare Workers entry (main.ts is the Node entry)
+│   │   ├── database/          # PrismaService, DB client sources, TenantDb (per-transaction school context)
 │   │   ├── modules/           # feature modules: health now; auth, schools, students,
 │   │   │   └── health/        # attendance, assessment, fees, messaging later
 │   │   ├── jobs/              # PDF, SMS, import queue consumers (Cloudflare Queues, later phases)
@@ -103,6 +104,8 @@ school_saas/
 │   │   └── generated/prisma/  # generated Prisma client, git-ignored
 │   ├── prisma/schema.prisma   # schema; migrations go in prisma/migrations
 │   ├── prisma.config.ts
+│   ├── cloudflare.config.ts   # Worker config for the cf CLI (bindings: HYPERDRIVE, CORS_ORIGIN)
+│   ├── vite.config.ts         # Worker bundling only (Cloudflare Vite plugin); tests use vitest.config*.ts
 │   ├── test/                  # end-to-end (*.e2e-spec.ts) and database isolation (*.db-spec.ts) tests
 │   └── .env.example
 └── web/                       # submodule: Next.js 16 app router, Tailwind 4, shadcn/ui
@@ -131,6 +134,11 @@ The package manager is npm. Node 24 is required; see `.nvmrc`.
 | End-to-end tests (Vitest and supertest, `test/**/*.e2e-spec.ts`) | `npm run test:e2e` |
 | Tenant isolation tests (throwaway Postgres in Docker; Docker must be running) | `npm run test:db` |
 | Build (`prisma generate`, then `nest build`) | `npm run build` |
+| Local Postgres for the Worker (PGlite, in memory, port 54329; no Docker) | `npm run dev:db` |
+| Run the API in the Workers runtime locally (port 8788; needs `dev:db`) | `npm run dev:worker` |
+| Build the Worker bundle (`.cloudflare/output`) | `npm run build:worker` |
+| Smoke-test the built Worker (needs `dev:db` or `LOCAL_DATABASE_URL`) | `bash scripts/worker-smoke.sh` |
+| Check a deploy without sending anything | `npx cf deploy --dry-run` |
 | Prisma schema check | `npm run prisma:validate` |
 | Regenerate Prisma client | `npm run prisma:generate` |
 
@@ -147,6 +155,20 @@ The package manager is npm. Node 24 is required; see `.nvmrc`.
 | Tests (Vitest, happy-dom, Testing Library) | `npm test` |
 | Build | `npm run build` |
 | Add a shadcn/ui component | `npx shadcn@4.23.1 add <name>` |
+
+## Running on Cloudflare Workers (backend)
+
+The API runs unchanged in Node (`main.ts`, tests) and on Workers (`worker.ts`). These rules keep it working on Workers; each one was found by running it in the Workers runtime:
+
+- **Build order:** `tsc` (`npm run build`) first, so Nest keeps its decorator metadata, then `cf build` bundles `dist/worker.js`. Never point `cf` at the `.ts` sources.
+- **No work at import time:** Workers forbid timers, random values and I/O while a module loads, so `worker.ts` builds the Nest app on the first request. Keep module top-level code free of side effects.
+- **No connection reuse across requests:** a Worker cannot reuse a socket opened during another request, so on Workers `TenantDb` gets a fresh Prisma client for each unit of work (`perUseClientSource`), and Hyperdrive does the pooling. Never cache a Prisma client or `pg` pool in module scope for Workers.
+- **Two Prisma clients:** `src/generated/prisma` (Node) and `src/generated/prisma-workerd` (Workers: it loads the query compiler as a static `.wasm` import, because Workers forbid compiling WebAssembly at runtime). `vite.config.ts` swaps in the Workers client for the bundle. Always import the Node path; never import `prisma-workerd` directly.
+- **Static imports only:** Nest's runtime `require()` of optional packages cannot be bundled. Pass `ExpressAdapter` explicitly, and add any optional Nest package as a static import.
+- **Logging:** use `console.*` (`WorkersLogger`). `process.stdout` does not reach Workers logs.
+- **Bundle size:** about 1.76 MiB gzipped today, against the free plan's 3 MB limit; most of it is the Prisma query compiler. Watch it as modules are added.
+- **CLI:** use the `cf` CLI with `cloudflare.config.ts`. Do not add Wrangler or a Wrangler config file. `cf` 1.0.0-rc.6 and `@cloudflare/vite-plugin` 2.0.0-rc.6 are release candidates, pinned together.
+- **Deploy is the owner's step.** Never run `cf deploy` (without `--dry-run`), `cf hyperdrive create` or any command that changes the Cloudflare account unless asked.
 
 ## Version notes
 

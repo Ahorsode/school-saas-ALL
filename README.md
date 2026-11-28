@@ -54,7 +54,45 @@ npm run start:dev
 
 Then open <http://localhost:3000/health>. It should return `{"status":"ok"}`.
 
-`.env` can stay empty for P00. Fill in real values only on your own machine; `.env` is git-ignored.
+Fill in real values only on your own machine; `.env` is git-ignored.
+
+### Run the API in the Cloudflare Workers runtime
+
+Production runs on Cloudflare Workers. To run the same code locally in the Workers runtime, with no Docker and no Cloudflare account, use two terminals.
+
+Terminal 1, a throwaway in-memory Postgres (PGlite):
+
+```powershell
+cd backend
+npm run dev:db
+```
+
+Terminal 2, the Worker:
+
+```powershell
+cd backend
+npm run dev:worker
+```
+
+Then open <http://localhost:8788/health> and <http://localhost:8788/health/ready>. The second one checks the database.
+
+### Deploy to Cloudflare (owner's step)
+
+Nothing has been deployed yet. When you're ready:
+
+1. Sign in with `cf auth login`.
+2. Create a Hyperdrive configuration for Neon. Use the **app_api** role on Neon's **direct** endpoint, not the owner role. Find the command with `cf cli search "create a hyperdrive configuration"`.
+3. Set `HYPERDRIVE_ID` to its id, and `CORS_ORIGIN` to the Vercel URL. Then preview the deploy:
+
+   ```powershell
+   npx cf deploy --dry-run
+   ```
+
+4. Deploy:
+
+   ```powershell
+   npx cf deploy
+   ```
 
 ## Set up and run the web app (web/)
 
@@ -84,6 +122,9 @@ npm test
 npm run test:e2e
 npm run test:db   # needs Docker running; uses a throwaway Postgres container
 npm run build
+npm run build:worker
+bash scripts/worker-smoke.sh   # needs `npm run dev:db` running in another terminal
+npx cf deploy --dry-run
 ```
 
 Web:
