@@ -82,6 +82,7 @@ npm run lint
 npm run typecheck
 npm test
 npm run test:e2e
+npm run test:db   # needs Docker running; uses a throwaway Postgres container
 npm run build
 ```
 
@@ -97,6 +98,27 @@ npm run build
 
 ## Database
 
-There are no database tables yet. From P01 on, schema changes arrive as Prisma migration files under `backend/prisma/migrations/`. A person reviews the SQL and runs it; agents never run migrations.
+The database is Neon Postgres. Schema changes arrive as Prisma migration files under `backend/prisma/migrations/`. A person reviews the SQL and runs it; agents never run migrations against Neon.
+
+The tenancy tables live in the `app` schema, with row-level security on every table (P01). The API connects as a restricted role, `app_api`, that cannot bypass it.
+
+### Apply migrations to Neon
+
+1. In `backend/.env`, set `DIRECT_URL` to the **owner** role (for example `neondb_owner`) on the **direct** endpoint, the host without `-pooler`.
+2. Review the SQL in `backend/prisma/migrations/*/migration.sql`.
+3. Apply it:
+
+   ```powershell
+   cd backend
+   npx prisma migrate deploy
+   ```
+
+4. The first time only, let `app_api` log in. Run this yourself in the Neon SQL editor, with a long random password:
+
+   ```sql
+   ALTER ROLE app_api WITH LOGIN PASSWORD '<long random password>';
+   ```
+
+5. Set `DATABASE_URL` to `app_api` on the **pooled** endpoint, the host with `-pooler`. Keep the password only in `.env` or your host's secret store.
 
 Prisma is pinned to exactly 7.10.1 (rule ARC-09). Don't run `npm install prisma` without a version, because npm's `latest` tag points to a Prisma 8 release candidate.

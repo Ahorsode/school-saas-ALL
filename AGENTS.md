@@ -25,13 +25,34 @@ Copied exactly from `docs/requirements.md` section 7. Every change must follow t
 
 ## Working rules
 
-- Work on one phase at a time, on its own branch (`p00-project-setup`, `p01-...`). Use the same branch name in this repo and in each submodule the phase touches. Do not start the next phase.
-- Never run migrations or SQL, or change a database. Write the migration files and show the SQL; a person runs it.
+- Work on one phase at a time. Do not start the next phase. From P01 the owner asked for phases to be committed straight to `main` in each repo the phase touches, with no phase branches.
+- Never run migrations or SQL, or change a database. Write the migration files and show the SQL; a person runs it. The one exception: automated tests may apply migrations to a throwaway Postgres container started by the tests themselves (`npm run test:db`), never to Neon or any real database.
 - Never put real keys or passwords in code or committed files. `.env.example` files hold variable names only.
 - Do not overwrite or delete existing files without asking.
 - Ask before committing, pushing or merging.
 - If a requested version is unavailable or incompatible, say so instead of silently choosing another.
 - When a phase is finished, run lint, type checks, tests and builds for both apps, and report the real results, including failures and anything not verified.
+
+## Hosting
+
+The owner's hosting choices, made after `docs/requirements.md` was written. Where they differ, these win:
+
+| Part | Host |
+|---|---|
+| Database | Neon Postgres (not Supabase Postgres) |
+| Backend API | Cloudflare Workers (not Render or Railway) |
+| Web app | Vercel |
+
+`docs/requirements.md` and ARC-01 still name Supabase for sign-in and file storage. Confirm the sign-in provider with the owner in P02.
+
+## Tenancy rules (from P01)
+
+- Every tenant table has a `school_id` column, row-level security enabled **and forced**, policies `TO app_api` that compare `school_id` with `app.current_school_id()`, and explicit grants to `app_api`. A new table gets no access until its migration grants it.
+- All API database work goes through `TenantDb.run({ userId, schoolId }, tx => ...)` in `backend/src/database/`. It sets `app.user_id` and `app.school_id` for that one transaction. Never query `PrismaService` directly for tenant data.
+- Build the tenant context only from a verified token and a membership check. Never take a school ID straight from request input.
+- `DATABASE_URL` logs in as `app_api` (no BYPASSRLS, owns nothing). `DIRECT_URL` is the owner, for migrations only.
+- Prisma cannot express RLS, so each migration has a generated part (`prisma migrate diff`) and a hand-written part for roles, grants and policies. Every policy change needs a test in `backend/test/*.db-spec.ts`.
+- `app.audit_log` is append-only. Updates, deletes and truncation are rejected by triggers.
 
 ## Repositories
 
@@ -49,8 +70,8 @@ All three repos are public. Never commit secrets, real learner data or real scho
 
 How a change lands:
 
-1. Commit inside `backend/` or `web/` on the phase branch, and push that submodule.
-2. In the root repo, `git add backend web` to record the new submodule commits, then commit and push on the same phase branch.
+1. Commit inside `backend/` or `web/` on `main`, and push that submodule.
+2. In the root repo, `git add backend web` to record the new submodule commits, then commit and push `main`.
 3. Root CI checks out the recorded submodule commits, so always push the submodules before the root repo.
 
 ## Repository layout
@@ -70,6 +91,7 @@ school_saas/
 │   ├── src/
 │   │   ├── main.ts
 │   │   ├── app.module.ts
+│   │   ├── database/          # PrismaService (app_api) and TenantDb (per-transaction school context)
 │   │   ├── modules/           # feature modules: health now; auth, schools, students,
 │   │   │   └── health/        # attendance, assessment, fees, messaging later
 │   │   ├── jobs/              # PDF, SMS, import workers (BullMQ, later phases)
@@ -77,7 +99,7 @@ school_saas/
 │   │   └── generated/prisma/  # generated Prisma client, git-ignored
 │   ├── prisma/schema.prisma   # schema; migrations go in prisma/migrations
 │   ├── prisma.config.ts
-│   ├── test/                  # end-to-end tests (*.e2e-spec.ts)
+│   ├── test/                  # end-to-end (*.e2e-spec.ts) and database isolation (*.db-spec.ts) tests
 │   └── .env.example
 └── web/                       # submodule: Next.js 16 app router, Tailwind 4, shadcn/ui
     ├── src/app/               # routes (screens only)
@@ -103,6 +125,7 @@ The package manager is npm. Node 24 is required; see `.nvmrc`.
 | Type check | `npm run typecheck` |
 | Unit tests (Vitest, `src/**/*.spec.ts`) | `npm test` |
 | End-to-end tests (Vitest and supertest, `test/**/*.e2e-spec.ts`) | `npm run test:e2e` |
+| Tenant isolation tests (throwaway Postgres in Docker; Docker must be running) | `npm run test:db` |
 | Build (`prisma generate`, then `nest build`) | `npm run build` |
 | Prisma schema check | `npm run prisma:validate` |
 | Regenerate Prisma client | `npm run prisma:generate` |
