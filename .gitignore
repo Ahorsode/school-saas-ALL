@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Environment files: never commit real values. Only the .env.example templates are tracked.
+.env
+.env.*
+*.env
+!.env.example
+!**/.env.example
+
+# Secrets and keys
+*.pem
+*.key
+
+# Build output
+dist/
+build/
+out/
+.next/
+coverage/
+*.tsbuildinfo
+web/next-env.d.ts
+
+# Generated Prisma client (rebuilt by `npm run prisma:generate`)
+backend/src/generated/
+
+# Deploy tooling
+.vercel/
+
+# Logs
+npm-debug.log*
+*.log
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Local agent settings
+.claude/settings.local.json

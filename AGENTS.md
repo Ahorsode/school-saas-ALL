@@ -1,0 +1,111 @@
+# AGENTS.md: school-saas
+
+Multi-school management SaaS for Ghanaian basic and JHS schools. Web only: one responsive Next.js app (a PWA from P06) and a NestJS API. There is no native mobile app.
+
+Read these before any work:
+
+- `docs/requirements.md`: what to build. Requirement IDs such as SET-01 and ARC-04 come from here.
+- `docs/build-plan.md`: the 30 build phases (P00 to P29) and each phase's "done when" test.
+
+## Architecture rules
+
+Copied exactly from `docs/requirements.md` section 7. Every change must follow them.
+
+| ID | Rule |
+|---|---|
+| ARC-01 | The web app never writes to the database directly; it signs in with Supabase Auth and sends the token to the API |
+| ARC-02 | The API checks token, school and role on every request |
+| ARC-03 | Database passwords, payment secret keys and SMS keys stay in the backend |
+| ARC-04 | Prisma connects with a role that cannot bypass row-level security and sets the school ID in each transaction |
+| ARC-05 | PowerSync sync rules limit each browser to the data its user may see |
+| ARC-06 | Offline writes go through the API and are applied before it replies ([PowerSync](https://docs.powersync.com/handling-writes/)) |
+| ARC-07 | A permanently rejected offline write is shown to the teacher and cleared, so the queue keeps moving |
+| ARC-08 | The web app uses the generated API client |
+| ARC-09 | Pin Prisma to version 7 until version 8 has a confirmed final release ([Prisma changelog](https://www.prisma.io/changelog/2026-10-30)) |
+
+## Working rules
+
+- Work on one phase at a time, on its own branch (`p00-project-setup`, `p01-...`). Do not start the next phase.
+- Never run migrations or SQL, or change a database. Write the migration files and show the SQL; a person runs it.
+- Never put real keys or passwords in code or committed files. `.env.example` files hold variable names only.
+- Do not overwrite or delete existing files without asking.
+- Ask before committing, pushing or merging.
+- If a requested version is unavailable or incompatible, say so instead of silently choosing another.
+- When a phase is finished, run lint, type checks, tests and builds for both apps, and report the real results, including failures and anything not verified.
+
+## Repository layout
+
+```text
+school_saas/
+├── .github/workflows/ci.yml   # lint, type check, tests, build for both apps
+├── .nvmrc                     # Node 24
+├── AGENTS.md                  # this file
+├── CLAUDE.md                  # imports this file for Claude Code
+├── README.md                  # local setup
+├── docs/
+│   ├── requirements.md
+│   └── build-plan.md
+├── backend/                   # NestJS 12 API (ESM, TypeScript 6)
+│   ├── src/
+│   │   ├── main.ts
+│   │   ├── app.module.ts
+│   │   ├── modules/           # feature modules: health now; auth, schools, students,
+│   │   │   └── health/        # attendance, assessment, fees, messaging later
+│   │   ├── jobs/              # PDF, SMS, import workers (BullMQ, later phases)
+│   │   ├── common/            # guards, tenant checks, audit log (later phases)
+│   │   └── generated/prisma/  # generated Prisma client, git-ignored
+│   ├── prisma/schema.prisma   # schema; migrations go in prisma/migrations
+│   ├── prisma.config.ts
+│   ├── test/                  # end-to-end tests (*.e2e-spec.ts)
+│   └── .env.example
+└── web/                       # Next.js 16 app router, Tailwind 4, shadcn/ui
+    ├── src/app/               # routes (screens only)
+    ├── src/components/ui/     # shadcn/ui components
+    ├── src/lib/
+    ├── AGENTS.md              # Next.js-managed block, re-written by `next dev`
+    └── .env.example
+```
+
+Each app has its own `package.json` and `package-lock.json`. There is no root package and there are no workspaces. Run commands from inside `backend/` or `web/`.
+
+## Commands
+
+The package manager is npm. Node 24 is required; see `.nvmrc`.
+
+### backend/
+
+| Task | Command |
+|---|---|
+| Install | `npm ci` |
+| Dev server (port 3000, `GET /health`) | `npm run start:dev` |
+| Lint (oxlint, type-aware) | `npm run lint` |
+| Type check | `npm run typecheck` |
+| Unit tests (Vitest, `src/**/*.spec.ts`) | `npm test` |
+| End-to-end tests (Vitest and supertest, `test/**/*.e2e-spec.ts`) | `npm run test:e2e` |
+| Build (`prisma generate`, then `nest build`) | `npm run build` |
+| Prisma schema check | `npm run prisma:validate` |
+| Regenerate Prisma client | `npm run prisma:generate` |
+
+`prisma migrate`, `prisma db push` and `prisma db execute` are for a person to run, never an agent.
+
+### web/
+
+| Task | Command |
+|---|---|
+| Install | `npm ci` |
+| Dev server (port 3000 by default; use `npm run dev -- -p 3001` when the API is running) | `npm run dev` |
+| Lint (ESLint 9, eslint-config-next) | `npm run lint` |
+| Type check (`next typegen`, then `tsc`) | `npm run typecheck` |
+| Tests (Vitest, happy-dom, Testing Library) | `npm test` |
+| Build | `npm run build` |
+| Add a shadcn/ui component | `npx shadcn@4.23.1 add <name>` |
+
+## Version notes
+
+All dependencies are pinned to exact versions. Do not add `^` or `~`.
+
+- **Prisma:** `prisma` and `@prisma/client` are pinned to exactly `7.10.1` (ARC-09). npm's `latest` tag for `prisma` currently points to an 8.0 release candidate, so always install with an explicit version, for example `npm install --save-exact -D prisma@7.10.1`. Ignore Prisma's "update available" message.
+- **TypeScript:** pinned to 6.0.3 in both apps. TypeScript 7 is not yet supported by typescript-eslint, ts-jest or the Nest schematics.
+- **ESLint (web):** stays on 9.x, because `eslint-config-next` 16.4.6 depends on `eslint-plugin-react`, which does not support ESLint 10.
+- **Web tests:** no `@vitejs/plugin-react`. Vite 8 compiles TSX itself, and the plugin's optional Babel 8 peers conflict with shadcn's Babel 7.
+- **Generators:** `nest new` and `prisma init` also install third-party agent skill folders, and `nest new` wires in an `@nestjs/observe` telemetry module. Remove those unless the owner asks for them.
