@@ -21,6 +21,28 @@ node -v
 npm -v
 ```
 
+## Get the code
+
+`backend/` and `web/` are git submodules that live in their own repositories:
+
+- [School-SaaS-Backend](https://github.com/Ahorsode/School-SaaS-Backend)
+- [School-SaaS-Frontend](https://github.com/Ahorsode/School-SaaS-Frontend)
+
+Clone everything in one step:
+
+```powershell
+git clone --recurse-submodules https://github.com/Ahorsode/school-saas-ALL.git
+cd school-saas-ALL
+```
+
+If you already cloned without submodules, the `backend/` and `web/` folders will be empty. Fetch them with:
+
+```powershell
+git submodule update --init --recursive
+```
+
+To change an app, commit and push inside its folder first. Then, in the root repo, run `git add backend web`, commit and push. That updates the commits the root repo points to.
+
 ## Set up and run the API (backend/)
 
 ```powershell

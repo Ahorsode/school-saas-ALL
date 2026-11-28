@@ -1,0 +1,6 @@
+[submodule "backend"]
+	path = backend
+	url = https://github.com/Ahorsode/School-SaaS-Backend.git
+[submodule "web"]
+	path = web
+	url = https://github.com/Ahorsode/School-SaaS-Frontend.git

@@ -25,7 +25,7 @@ Copied exactly from `docs/requirements.md` section 7. Every change must follow t
 
 ## Working rules
 
-- Work on one phase at a time, on its own branch (`p00-project-setup`, `p01-...`). Do not start the next phase.
+- Work on one phase at a time, on its own branch (`p00-project-setup`, `p01-...`). Use the same branch name in this repo and in each submodule the phase touches. Do not start the next phase.
 - Never run migrations or SQL, or change a database. Write the migration files and show the SQL; a person runs it.
 - Never put real keys or passwords in code or committed files. `.env.example` files hold variable names only.
 - Do not overwrite or delete existing files without asking.
@@ -33,11 +33,32 @@ Copied exactly from `docs/requirements.md` section 7. Every change must follow t
 - If a requested version is unavailable or incompatible, say so instead of silently choosing another.
 - When a phase is finished, run lint, type checks, tests and builds for both apps, and report the real results, including failures and anything not verified.
 
+## Repositories
+
+This project spans three GitHub repositories. `backend/` and `web/` are git submodules of the root repo.
+
+| Folder | Repository | Holds |
+|---|---|---|
+| `/` (root) | [Ahorsode/school-saas-ALL](https://github.com/Ahorsode/school-saas-ALL) | docs, AGENTS.md, README, combined CI, submodule pointers |
+| `backend/` | [Ahorsode/School-SaaS-Backend](https://github.com/Ahorsode/School-SaaS-Backend) | NestJS API, with its own CI |
+| `web/` | [Ahorsode/School-SaaS-Frontend](https://github.com/Ahorsode/School-SaaS-Frontend) | Next.js web app, with its own CI |
+
+Clone with `git clone --recurse-submodules https://github.com/Ahorsode/school-saas-ALL.git`. For an existing clone, run `git submodule update --init --recursive`.
+
+All three repos are public. Never commit secrets, real learner data or real school data to any of them.
+
+How a change lands:
+
+1. Commit inside `backend/` or `web/` on the phase branch, and push that submodule.
+2. In the root repo, `git add backend web` to record the new submodule commits, then commit and push on the same phase branch.
+3. Root CI checks out the recorded submodule commits, so always push the submodules before the root repo.
+
 ## Repository layout
 
 ```text
 school_saas/
-├── .github/workflows/ci.yml   # lint, type check, tests, build for both apps
+├── .github/workflows/ci.yml   # lint, type check, tests, build for both apps (with submodules)
+├── .gitmodules                # backend -> School-SaaS-Backend, web -> School-SaaS-Frontend
 ├── .nvmrc                     # Node 24
 ├── AGENTS.md                  # this file
 ├── CLAUDE.md                  # imports this file for Claude Code
@@ -45,7 +66,7 @@ school_saas/
 ├── docs/
 │   ├── requirements.md
 │   └── build-plan.md
-├── backend/                   # NestJS 12 API (ESM, TypeScript 6)
+├── backend/                   # submodule: NestJS 12 API (ESM, TypeScript 6)
 │   ├── src/
 │   │   ├── main.ts
 │   │   ├── app.module.ts
@@ -58,7 +79,7 @@ school_saas/
 │   ├── prisma.config.ts
 │   ├── test/                  # end-to-end tests (*.e2e-spec.ts)
 │   └── .env.example
-└── web/                       # Next.js 16 app router, Tailwind 4, shadcn/ui
+└── web/                       # submodule: Next.js 16 app router, Tailwind 4, shadcn/ui
     ├── src/app/               # routes (screens only)
     ├── src/components/ui/     # shadcn/ui components
     ├── src/lib/
@@ -66,7 +87,7 @@ school_saas/
     └── .env.example
 ```
 
-Each app has its own `package.json` and `package-lock.json`. There is no root package and there are no workspaces. Run commands from inside `backend/` or `web/`.
+Each app has its own `package.json`, `package-lock.json`, `.gitignore`, `.nvmrc` and CI workflow. There is no root package and there are no workspaces. Run commands from inside `backend/` or `web/`.
 
 ## Commands
 

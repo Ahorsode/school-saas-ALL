@@ -21,10 +21,8 @@ out/
 .next/
 coverage/
 *.tsbuildinfo
-web/next-env.d.ts
 
-# Generated Prisma client (rebuilt by `npm run prisma:generate`)
-backend/src/generated/
+# backend/ and web/ are submodules with their own .gitignore files.
 
 # Deploy tooling
 .vercel/
