@@ -13,7 +13,7 @@ Copied exactly from `docs/requirements.md` section 7. Every change must follow t
 
 | ID | Rule |
 |---|---|
-| ARC-01 | The web app never writes to the database directly; it signs in with Supabase Auth and sends the token to the API |
+| ARC-01 | The web app never writes to the database directly; it signs in with Neon Auth and sends the token to the API |
 | ARC-02 | The API checks token, school and role on every request |
 | ARC-03 | Database passwords, payment secret keys and SMS keys stay in the backend |
 | ARC-04 | Prisma connects with a role that cannot bypass row-level security and sets the school ID in each transaction |
@@ -35,15 +35,19 @@ Copied exactly from `docs/requirements.md` section 7. Every change must follow t
 
 ## Hosting
 
-The owner's hosting choices, made after `docs/requirements.md` was written. Where they differ, these win:
+Summarised from `docs/requirements.md` section 7. There is no Supabase anywhere in this project.
 
-| Part | Host |
+| Part | Service |
 |---|---|
-| Database | Neon Postgres (not Supabase Postgres) |
-| Backend API | Cloudflare Workers (not Render or Railway) |
+| Database | Neon Postgres, reached from Workers through Cloudflare Hyperdrive |
+| Sign-in | Neon Auth (managed Better Auth); the API verifies JWTs against its JWKS endpoint |
+| Backend API | NestJS on Cloudflare Workers (not yet proven; see the risk in requirements section 9) |
+| Background jobs | Cloudflare Queues |
+| Files | Cloudflare R2, private buckets |
+| PDFs | Cloudflare Browser Run with Puppeteer |
 | Web app | Vercel |
 
-`docs/requirements.md` and ARC-01 still name Supabase for sign-in and file storage. Confirm the sign-in provider with the owner in P02.
+Follow the user's global rule for Cloudflare: use the `cf` CLI unless the project has a Wrangler configuration file.
 
 ## Tenancy rules (from P01)
 
@@ -94,7 +98,7 @@ school_saas/
 │   │   ├── database/          # PrismaService (app_api) and TenantDb (per-transaction school context)
 │   │   ├── modules/           # feature modules: health now; auth, schools, students,
 │   │   │   └── health/        # attendance, assessment, fees, messaging later
-│   │   ├── jobs/              # PDF, SMS, import workers (BullMQ, later phases)
+│   │   ├── jobs/              # PDF, SMS, import queue consumers (Cloudflare Queues, later phases)
 │   │   ├── common/            # guards, tenant checks, audit log (later phases)
 │   │   └── generated/prisma/  # generated Prisma client, git-ignored
 │   ├── prisma/schema.prisma   # schema; migrations go in prisma/migrations

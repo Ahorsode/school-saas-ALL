@@ -204,7 +204,7 @@ The web app must stay usable on a cheap Android phone with weak internet. Number
 | Access control | Role and school checks enforced on the server and in the database |
 | Audit | Logs for sign-ins, results, payments, role changes, exports and support access |
 | Privacy | Collect only what is needed, record consent, handle access and correction requests, set retention periods |
-| Data location | Supabase lists no African region, so test London and Paris; record the hosting country in the DPC registration and check processor terms |
+| Data location | Neon lists no African region; London (aws-eu-west-2) and Frankfurt (aws-eu-central-1) are the closest ([Neon regions](https://neon.com/docs/introduction/regions)), so test both; record the hosting country in the DPC registration and check Neon and Cloudflare processor terms |
 | Usability | Mobile-first, plain English, large touch targets, a teacher can mark a register in under 1 minute |
 | Accessibility | Aim for WCAG 2.2 AA |
 | Compatibility | Current Chrome, Edge, Safari and Firefox; confirm the oldest phone browser in use with pilot schools |
@@ -218,28 +218,31 @@ The frontend and backend are separate: the web app calls a NestJS API, which app
 |---|---|
 | Web frontend | Next.js, TypeScript, Tailwind, shadcn/ui; screens only |
 | Offline | Installable PWA with a service worker and the PowerSync Web SDK for attendance and scores |
-| Backend API | NestJS 12, TypeScript, Prisma 7 |
-| Background worker | BullMQ with Redis for PDFs, SMS, billing and imports |
-| Database, sign-in, files | Supabase Postgres with row-level security, Auth and private Storage |
-| PDFs | Puppeteer in the worker |
+| Backend API | NestJS 12, TypeScript, Prisma 7, running on Cloudflare Workers |
+| Background jobs | Cloudflare Queues with consumer Workers for PDFs, SMS, billing and imports |
+| Database | Neon Postgres with row-level security, reached from Workers through Cloudflare Hyperdrive ([Hyperdrive](https://developers.cloudflare.com/hyperdrive/)) |
+| Sign-in | Neon Auth (managed Better Auth); the API verifies its JWTs against the JWKS endpoint ([Neon Auth](https://neon.com/docs/neon-auth/overview)) |
+| Files | Cloudflare R2, private buckets |
+| PDFs | Cloudflare Browser Run (formerly Browser Rendering) with Puppeteer ([Browser Run](https://developers.cloudflare.com/browser-run/)) |
 | API contract | OpenAPI, generating a TypeScript client |
 | Payments | Paystack or Hubtel behind one internal payment interface |
 | SMS | Arkesel or Hubtel, swappable |
-| Hosting | Vercel for web; Render or Railway for API, worker and Redis, near the database |
+| Hosting | Vercel for web; Cloudflare Workers for the API and job consumers; Neon for the database, in the region chosen under "Data location" |
 | Quality | GitHub Actions, Vitest or Jest, Playwright, Sentry, staging environment |
 
 ### Repository layout
 
 ```text
-school-saas/
-├── backend/
+school-saas/           # root repo: docs, agent rules, combined CI
+├── backend/           # submodule: NestJS API for Cloudflare Workers
 │   ├── src/
 │   │   ├── modules/   # auth, schools, students, attendance,
 │   │   │              # assessment, fees, messaging
-│   │   ├── jobs/      # PDF, SMS, import workers
+│   │   ├── jobs/      # PDF, SMS, import queue consumers
+│   │   ├── database/  # Prisma client and per-transaction school context
 │   │   └── common/    # guards, tenant checks, audit log
 │   └── prisma/        # schema and migrations
-├── web/               # Next.js PWA
+├── web/               # submodule: Next.js PWA for Vercel
 └── docs/
 ```
 
@@ -247,7 +250,7 @@ school-saas/
 
 | ID | Rule |
 |---|---|
-| ARC-01 | The web app never writes to the database directly; it signs in with Supabase Auth and sends the token to the API |
+| ARC-01 | The web app never writes to the database directly; it signs in with Neon Auth and sends the token to the API |
 | ARC-02 | The API checks token, school and role on every request |
 | ARC-03 | Database passwords, payment secret keys and SMS keys stay in the backend |
 | ARC-04 | Prisma connects with a role that cannot bypass row-level security and sets the school ID in each transaction |
@@ -319,6 +322,8 @@ The biggest risks are wrong results, leaked child data and teachers not adopting
 | Poor internet or power | Offline entry, small pages, printable fallbacks |
 | Browser data is cleared before it syncs | Install the PWA, sync often, show waiting entries, test on pilot schools' phones |
 | Teachers resist change | Excel import, short training, one champion per school |
+| NestJS may not run cleanly on Cloudflare Workers | Build a small proof on Workers (NestJS, Prisma through Hyperdrive, one queue consumer) before P02; if it fails, keep Workers for jobs and choose another host for the API |
+| Neon Auth gaps: two-factor sign-in is listed as "coming soon", and a separate frontend and API need the JWT route ([Neon Auth roadmap](https://neon.com/docs/auth/roadmap)) | Confirm phone one-time codes and two-factor in P02 before relying on them; keep sign-in behind one internal interface so the provider can change |
 | Schools pay late or seasonally | Termly billing timed to fee collection |
 | Assessment policy changes | Keep weights, scales and subjects configurable |
 | Question banks or mock tests may need NaCCA approval | Check the [provider certification framework](https://nacca.gov.gh/nacasp/guidelines.html) before offering them |
@@ -332,7 +337,11 @@ The biggest risks are wrong results, leaked child data and teachers not adopting
 - [ ] What can a school pay per learner per term?
 - [ ] Who is building it, with what budget and deadline?
 - [ ] Is French or a local-language interface needed?
+- [ ] Neon region: London or Frankfurt, after latency tests from Ghana?
+- [ ] Can Neon Auth send phone one-time codes through Arkesel or Hubtel, as COM-04 and the sign-in requirement need?
 
 ### Source notes
 
 Rules were checked on 28 November 2026 and linked beside each item. The WAEC page, the NaCCA certification framework, the BECE aggregate guide, and the PowerSync and Prisma pages were read only as search excerpts. The curriculum copy, Act 843 summary and aggregate guide are unofficial; confirm legal points with the Commission or a lawyer.
+
+On 28 November 2026 the hosting moved from Supabase and Render or Railway to Neon (database and sign-in), Cloudflare (API, jobs, files and PDFs) and Vercel (web). The Neon regions, Neon Auth, Hyperdrive, Browser Run, Queues and R2 pages were read that day. They did not confirm NestJS on Workers, R2 presigned URLs, or Neon Auth's SMS delivery; check those before the phases that need them.

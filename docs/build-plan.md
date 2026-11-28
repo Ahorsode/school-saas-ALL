@@ -22,9 +22,9 @@ Build these in order.
 |---|---|---|---|
 | P00 Project setup | Repository folders, NestJS and Next.js skeletons, CI, environment examples, agent rules file | ARC-01, ARC-03, ARC-09 | Both apps build and tests run in CI |
 | P01 Database and tenancy | School, user, membership, role and audit tables; row-level security; restricted database role | SAA-02, ARC-04 | Tests show one school cannot read or change another's data |
-| P02 Sign-in and roles | Token checks, role guards, two-factor sign-in, audit logging, API client, web sign-in | ARC-02, ARC-08, requirements section 3 | Each role reaches only its allowed endpoints |
+| P02 Sign-in and roles | Neon Auth JWT checks (JWKS), role guards, two-factor sign-in, audit logging, API client, web sign-in | ARC-02, ARC-08, requirements section 3 | Each role reaches only its allowed endpoints |
 | P03 School setup | Sign-up, terms acceptance, profile, calendar, classes, subjects, teacher assignment | SET-01, SET-02, SET-03, SET-04, SET-05, SAA-01, SAA-11 | A new school finishes setup unaided |
-| P04 Learners and guardians | Profiles, guardians, health notes, siblings, promotion, bulk import, job worker | STU-01, STU-02, STU-03, STU-04, STU-05, STU-06 | A real class list imports with errors shown clearly |
+| P04 Learners and guardians | Profiles, guardians, health notes, siblings, promotion, bulk import, job queue (Cloudflare Queues) | STU-01, STU-02, STU-03, STU-04, STU-05, STU-06 | A real class list imports with errors shown clearly |
 | P05 Attendance | Daily register in API and web | ATT-01 | A teacher marks and corrects a register |
 | P06 Offline web (PWA) | Installable app, service worker, PowerSync Web SDK, sync rules, upload endpoint, waiting-to-sync count, rejected-write messages | ATT-02, ARC-05, ARC-06, ARC-07 | On a real phone, the app opens offline and registers sync with nothing lost or duplicated, even after closing the browser |
 | P07 Score entry | Components, weights, grade scales, web score grid, Excel import | ASM-01, ASM-02, ASM-03 | Teachers enter a class's scores with range checks |
